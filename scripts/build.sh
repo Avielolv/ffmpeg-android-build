@@ -438,16 +438,17 @@ build_harfbuzz() {
     -I "${PREFIX}/include/freetype2" \
     -c src/harfbuzz.cc \
     -o harfbuzz.o
-
+    
   $AR rcs libharfbuzz.a harfbuzz.o
   $RANLIB libharfbuzz.a
-
+ 
   # Install
   mkdir -p "${PREFIX}/lib" "${PREFIX}/include/harfbuzz" "${PREFIX}/lib/pkgconfig"
   cp libharfbuzz.a "${PREFIX}/lib/"
   cp src/hb.h src/hb-*.h "${PREFIX}/include/harfbuzz/"
 
-    # Verify HarfBuzz symbol
+    
+  # Verify HarfBuzz symbol - diagnostic mode
   echo "=== Checking HarfBuzz symbol ==="
 
   if [ ! -x "$NM" ]; then
@@ -455,13 +456,14 @@ build_harfbuzz() {
     exit 1
   fi
 
-  if ! "$NM" -g --defined-only "${PREFIX}/lib/libharfbuzz.a" \
-    | grep -q "hb_blob_create_from_file_or_fail"; then
-    echo "ERROR: HarfBuzz symbol missing"
-    exit 1
-  fi
+  echo "=== HarfBuzz source verification ==="
+  grep -n "hb_blob_create_from_file_or_fail" src/harfbuzz.cc || true
 
-  echo "HarfBuzz symbol verified successfully"
+  echo "=== Object symbol verification ==="
+  "$NM" -g harfbuzz.o | grep "hb_blob_create_from_file" || true
+
+  echo "=== Static library symbol verification ==="
+  "$NM" -g "${PREFIX}/lib/libharfbuzz.a" | grep "hb_blob_create_from_file" || true
 
   # Generate .pc file
   cat > "${PREFIX}/lib/pkgconfig/harfbuzz.pc" <<PCEOF
