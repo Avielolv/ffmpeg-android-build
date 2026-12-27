@@ -433,7 +433,6 @@ build_harfbuzz() {
   $CXX \
     $COMMON_CFLAGS \
     -O2 -fno-exceptions -fno-rtti \
-    -DHB_TINY \
     -DHAVE_FREETYPE \
     -I src \
     -I "${PREFIX}/include/freetype2" \
@@ -447,6 +446,18 @@ build_harfbuzz() {
   mkdir -p "${PREFIX}/lib" "${PREFIX}/include/harfbuzz" "${PREFIX}/lib/pkgconfig"
   cp libharfbuzz.a "${PREFIX}/lib/"
   cp src/hb.h src/hb-*.h "${PREFIX}/include/harfbuzz/"
+
+  # Verify HarfBuzz symbol
+  echo "=== Checking HarfBuzz symbol ==="
+
+llvm-nm -g --defined-only "${PREFIX}/lib/libharfbuzz.a" \
+  | grep hb_blob_create_from_file_or_fail
+
+if ! llvm-nm -g --defined-only "${PREFIX}/lib/libharfbuzz.a" \
+  | grep -q hb_blob_create_from_file_or_fail; then
+    echo "ERROR: HarfBuzz symbol missing"
+    exit 1
+fi
 
   # Generate .pc file
   cat > "${PREFIX}/lib/pkgconfig/harfbuzz.pc" <<PCEOF
