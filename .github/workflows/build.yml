@@ -66,7 +66,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ffmpeg-config-logs-arm64
+          name: ffmpeg-config-logs-${{ matrix.arch }}
           path: |
             **/ffbuild/config.log
             **/config.log
@@ -112,11 +112,4 @@ jobs:
             Included libraries: x264, x265, libmp3lame, libopus, libvorbis, libvpx, fdk-aac, dav1d, libass (freetype, fribidi, harfbuzz).
 
             Usage: `adb push ffmpeg /data/local/tmp/ && adb shell chmod +x /data/local/tmp/ffmpeg`
-          files: artifacts/*
-      - name: Upload configure diagnostic
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: configure-log-${{ matrix.arch }}
-          path: build-${{ matrix.arch }}/FFmpeg/ffbuild/config.log
-          if-no-files-found: warn
+          files: artifacts/*          
