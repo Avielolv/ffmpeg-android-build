@@ -62,6 +62,17 @@ jobs:
           chmod +x scripts/build.sh
           bash scripts/build.sh ${{ matrix.arch }}
 
+      - name: Upload FFmpeg configure logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-config-logs-arm64
+          path: |
+            **/ffbuild/config.log
+            **/config.log
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Package binary
         run: |
           cd output/${{ matrix.arch }}
@@ -69,7 +80,7 @@ jobs:
           tar czf ../../ffmpeg-android-${{ matrix.arch }}.tar.gz ffmpeg ffprobe
           cd ../..
           sha256sum ffmpeg-android-${{ matrix.arch }}.tar.gz > ffmpeg-android-${{ matrix.arch }}.tar.gz.sha256
-
+          
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
