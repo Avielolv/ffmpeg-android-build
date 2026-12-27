@@ -4,7 +4,7 @@ set -euo pipefail
 # ── Arguments & Globals ──────────────────────────────────────────────
 ARCH="${1:?Usage: build.sh <arm64-v8a|armeabi-v7a|x86_64|x86>}"
 API="${API:-28}"
-FFMPEG_VERSION="${FFMPEG_VERSION:-n7.1}"
+FFMPEG_VERSION="${FFMPEG_VERSION:-n9.1}"
 NDK="${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME}"
 JOBS="$(nproc)"
 
