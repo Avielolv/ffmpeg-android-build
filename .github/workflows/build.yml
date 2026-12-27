@@ -15,9 +15,9 @@ on:
           - x86_64
           - x86
       ffmpeg_version:
-        description: 'FFmpeg version tag (e.g. n7.1)'
+        description: 'FFmpeg version tag (e.g. n9.1)'
         required: true
-        default: 'n7.1'
+        default: 'n9.1'
       create_release:
         description: 'Create GitHub Release'
         required: true
