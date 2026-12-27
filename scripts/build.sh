@@ -137,10 +137,37 @@ build_x265() {
     -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
     -DENABLE_ASSEMBLY=OFF \
     -G Ninja
+  
   ninja -j"$JOBS"
   ninja install
+
+  # Generate x265 pkg-config file if CMake did not install one
+  mkdir -p "${PREFIX}/lib/pkgconfig"
+
+  if [ ! -f "${PREFIX}/lib/pkgconfig/x265.pc" ]; then
+    cat > "${PREFIX}/lib/pkgconfig/x265.pc" <<PCEOF
+prefix=${PREFIX}
+exec_prefix=\${prefix}
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: x265
+Description: H.265/HEVC video encoder
+Version: 4.1
+Libs: -L\${libdir} -lx265
+Libs.private: -lc++
+Cflags: -I\${includedir}
+PCEOF
+  fi
+
+  echo "=== Verifying x265 installation ==="
+  ls -lh "${PREFIX}/lib/libx265.a"
+  pkg-config --modversion x265
+  pkg-config --static --libs x265
+
   cd "$WORKDIR"
 }
+
 
 # ── libmp3lame ───────────────────────────────────────────────────────
 build_lame() {
