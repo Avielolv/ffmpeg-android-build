@@ -447,17 +447,21 @@ build_harfbuzz() {
   cp libharfbuzz.a "${PREFIX}/lib/"
   cp src/hb.h src/hb-*.h "${PREFIX}/include/harfbuzz/"
 
-  # Verify HarfBuzz symbol
+    # Verify HarfBuzz symbol
   echo "=== Checking HarfBuzz symbol ==="
 
-llvm-nm -g --defined-only "${PREFIX}/lib/libharfbuzz.a" \
-  | grep hb_blob_create_from_file_or_fail
+  if [ ! -x "$NM" ]; then
+    echo "ERROR: llvm-nm not found: $NM"
+    exit 1
+  fi
 
-if ! llvm-nm -g --defined-only "${PREFIX}/lib/libharfbuzz.a" \
-  | grep -q hb_blob_create_from_file_or_fail; then
+  if ! "$NM" -g --defined-only "${PREFIX}/lib/libharfbuzz.a" \
+    | grep -q "hb_blob_create_from_file_or_fail"; then
     echo "ERROR: HarfBuzz symbol missing"
     exit 1
-fi
+  fi
+
+  echo "HarfBuzz symbol verified successfully"
 
   # Generate .pc file
   cat > "${PREFIX}/lib/pkgconfig/harfbuzz.pc" <<PCEOF
