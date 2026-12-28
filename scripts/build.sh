@@ -4,6 +4,8 @@ set -euo pipefail
 # ── Arguments & Globals ──────────────────────────────────────────────
 ARCH="${1:?Usage: build.sh <arm64-v8a|armeabi-v7a|x86_64|x86>}"
 API="${API:-29}"
+# NDK r27c + API < 29 genera TLS underaligned en ARM64 (Bionic aborta); mínimo 29
+if [ "$API" -lt 29 ]; then API=29; fi
 FFMPEG_VERSION="${FFMPEG_VERSION:-n9.1}"
 NDK="${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME}"
 JOBS="$(nproc)"
