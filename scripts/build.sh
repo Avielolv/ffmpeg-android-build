@@ -886,7 +886,8 @@ build_kvazaar() {
   run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
-    --disable-werror
+    --disable-werror \
+    CFLAGS="$COMMON_CFLAGS -I${PREFIX}/include -Wno-error=tautological-constant-out-of-range-compare -Wno-error"
   make -j"$JOBS"
   make install
   cd "$WORKDIR"
