@@ -553,13 +553,14 @@ CMAKE_ANDROID_ARGS=(
   -G Ninja
 )
 
-autotools_env() {
-  echo "CC=$CC" "CXX=$CXX" \
-    "CFLAGS=$COMMON_CFLAGS -I${PREFIX}/include" \
-    "CXXFLAGS=$COMMON_CFLAGS -I${PREFIX}/include" \
-    "LDFLAGS=$COMMON_LDFLAGS -L${PREFIX}/lib" \
-    "PKG_CONFIG=$PKGCONFIG_WRAPPER" \
-    "PKG_CONFIG_PATH=${PREFIX}/lib/pkgconfig"
+run_autotools_configure() {
+  env CC="$CC" CXX="$CXX" \
+    CFLAGS="$COMMON_CFLAGS -I${PREFIX}/include" \
+    CXXFLAGS="$COMMON_CFLAGS -I${PREFIX}/include" \
+    LDFLAGS="$COMMON_LDFLAGS -L${PREFIX}/lib" \
+    PKG_CONFIG="$PKGCONFIG_WRAPPER" \
+    PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig" \
+    "$@"
 }
 
 # ── OpenSSL (https / tls) ────────────────────────────────────────────
@@ -619,7 +620,7 @@ build_xz() {
     tar xzf xz-5.8.1.tar.gz
   fi
   cd xz-5.8.1
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-xz --disable-xzdec --disable-lzmadec \
@@ -674,7 +675,7 @@ build_theora() {
   clone "https://gitlab.xiph.org/xiph/theora.git" theora
   cd theora
   ./autogen.sh
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-examples --disable-oggtest --disable-vorbistest \
@@ -690,7 +691,7 @@ build_speex() {
   clone "https://gitlab.xiph.org/xiph/speex.git" speex
   cd speex
   ./autogen.sh
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-binaries --disable-oggtest
@@ -746,7 +747,7 @@ build_zimg() {
   clone "https://github.com/sekrit-twc/zimg.git" zimg release-3.0.5
   cd zimg
   ./autogen.sh
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-testapp --disable-examples
@@ -814,7 +815,7 @@ build_shine() {
   clone "https://github.com/savonet/shine.git" shine
   cd shine
   ./bootstrap
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic
   make -j"$JOBS"
@@ -828,7 +829,7 @@ build_twolame() {
   clone "https://github.com/njh/twolame.git" twolame
   cd twolame
   ./autogen.sh || autoreconf -fiv
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic
   make -j"$JOBS"
@@ -844,7 +845,7 @@ build_opencore_amr() {
     tar xzf opencore-amr-0.1.6.tar.gz
   fi
   cd opencore-amr-0.1.6
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic
   make -j"$JOBS"
@@ -857,7 +858,7 @@ build_opencore_amr() {
     tar xzf vo-amrwbenc-0.1.3.tar.gz
   fi
   cd vo-amrwbenc-0.1.3
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic
   make -j"$JOBS"
@@ -871,7 +872,7 @@ build_kvazaar() {
   clone "https://github.com/ultravideo/kvazaar.git" kvazaar v2.3.1
   cd kvazaar
   ./autogen.sh
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-werror
@@ -886,7 +887,7 @@ build_bluray() {
   clone "https://code.videolan.org/videolan/libbluray.git" libbluray 1.3.4
   cd libbluray
   ./bootstrap
-  env $(autotools_env) ./configure \
+  run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-bdjava --without-fontconfig \
