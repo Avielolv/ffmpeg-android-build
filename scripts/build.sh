@@ -838,8 +838,13 @@ build_twolame() {
   run_autotools_configure ./configure \
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic
-  make -j"$JOBS"
-  make install
+  # Solo la librería: el doc/ truena generando twolame.1 sin xsltproc
+  make -j"$JOBS" -C libtwolame
+  make -C libtwolame install
+  if [ -f twolame.pc ]; then
+    mkdir -p "${PREFIX}/lib/pkgconfig"
+    cp twolame.pc "${PREFIX}/lib/pkgconfig/"
+  fi
   cd "$WORKDIR"
 }
 
