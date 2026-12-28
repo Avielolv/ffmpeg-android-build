@@ -578,11 +578,19 @@ build_openssl() {
     x86)         target=android-x86 ;;
   esac
   export ANDROID_NDK_HOME="$NDK"
-  PATH="${TOOLCHAIN}/bin:$PATH" ./Configure "$target" \
+  export ANDROID_NDK_ROOT="$NDK"
+  # OpenSSL busca ${TARGET}-gcc en el PATH; el NDK solo trae clang con API
+  mkdir -p "${WORKDIR}/ndk-bin"
+  ln -sf "$CC" "${WORKDIR}/ndk-bin/${TARGET}-gcc"
+  ln -sf "$CXX" "${WORKDIR}/ndk-bin/${TARGET}-g++"
+  ln -sf "$AR" "${WORKDIR}/ndk-bin/${TARGET}-ar"
+  ln -sf "$RANLIB" "${WORKDIR}/ndk-bin/${TARGET}-ranlib"
+  ln -sf "$STRIP" "${WORKDIR}/ndk-bin/${TARGET}-strip"
+  PATH="${WORKDIR}/ndk-bin:${TOOLCHAIN}/bin:$PATH" ./Configure "$target" \
     -D__ANDROID_API__="$API" \
     --prefix="$PREFIX" --openssldir="$PREFIX/ssl" \
     no-shared no-tests no-apps no-docs
-  PATH="${TOOLCHAIN}/bin:$PATH" make -j"$JOBS"
+  PATH="${WORKDIR}/ndk-bin:${TOOLCHAIN}/bin:$PATH" make -j"$JOBS"
   make install_sw
   cd "$WORKDIR"
 }
