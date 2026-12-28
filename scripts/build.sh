@@ -537,6 +537,457 @@ build_libass() {
 }
 
 # ══════════════════════════════════════════════════════════════════════
+# Full / nonfree extra libraries
+# ══════════════════════════════════════════════════════════════════════
+# Helpers compartidos para las librerías extra de la versión full.
+CMAKE_ANDROID_ARGS=(
+  -DCMAKE_TOOLCHAIN_FILE="${NDK}/build/cmake/android.toolchain.cmake"
+  -DANDROID_ABI="$ARCH"
+  -DANDROID_PLATFORM="android-${API}"
+  -DCMAKE_INSTALL_PREFIX="$PREFIX"
+  -DCMAKE_PREFIX_PATH="$PREFIX"
+  -DCMAKE_C_FLAGS="$COMMON_CFLAGS -I${PREFIX}/include"
+  -DCMAKE_CXX_FLAGS="$COMMON_CFLAGS -I${PREFIX}/include"
+  -DBUILD_SHARED_LIBS=OFF
+  -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+  -G Ninja
+)
+
+autotools_env() {
+  echo "CC=$CC" "CXX=$CXX" \
+    "CFLAGS=$COMMON_CFLAGS -I${PREFIX}/include" \
+    "CXXFLAGS=$COMMON_CFLAGS -I${PREFIX}/include" \
+    "LDFLAGS=$COMMON_LDFLAGS -L${PREFIX}/lib" \
+    "PKG_CONFIG=$PKGCONFIG_WRAPPER" \
+    "PKG_CONFIG_PATH=${PREFIX}/lib/pkgconfig"
+}
+
+# ── OpenSSL (https / tls) ────────────────────────────────────────────
+build_openssl() {
+  echo ">>> Building OpenSSL"
+  if [ ! -d openssl-3.5.1 ]; then
+    wget -q "https://github.com/openssl/openssl/releases/download/openssl-3.5.1/openssl-3.5.1.tar.gz"
+    tar xzf openssl-3.5.1.tar.gz
+  fi
+  cd openssl-3.5.1
+  local target
+  case "$ARCH" in
+    arm64-v8a)   target=android-arm64 ;;
+    armeabi-v7a) target=android-arm ;;
+    x86_64)      target=android-x86_64 ;;
+    x86)         target=android-x86 ;;
+  esac
+  export ANDROID_NDK_HOME="$NDK"
+  PATH="${TOOLCHAIN}/bin:$PATH" ./Configure "$target" \
+    -D__ANDROID_API__="$API" \
+    --prefix="$PREFIX" --openssldir="$PREFIX/ssl" \
+    no-shared no-tests no-apps no-docs
+  PATH="${TOOLCHAIN}/bin:$PATH" make -j"$JOBS"
+  make install_sw
+  cd "$WORKDIR"
+}
+
+# ── bzip2 ────────────────────────────────────────────────────────────
+build_bzip2() {
+  echo ">>> Building bzip2"
+  if [ ! -d bzip2-1.0.8 ]; then
+    wget -q "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz"
+    tar xzf bzip2-1.0.8.tar.gz
+  fi
+  cd bzip2-1.0.8
+  make -j"$JOBS" CC="$CC" AR="$AR" RANLIB="$RANLIB" \
+    CFLAGS="$COMMON_CFLAGS -O2 -D_FILE_OFFSET_BITS=64" libbz2.a
+  mkdir -p "${PREFIX}/lib" "${PREFIX}/include"
+  cp libbz2.a "${PREFIX}/lib/"
+  cp bzlib.h "${PREFIX}/include/"
+  cd "$WORKDIR"
+}
+
+# ── xz / liblzma ─────────────────────────────────────────────────────
+build_xz() {
+  echo ">>> Building xz (liblzma)"
+  if [ ! -d xz-5.8.1 ]; then
+    wget -q "https://github.com/tukaani-project/xz/releases/download/v5.8.1/xz-5.8.1.tar.gz"
+    tar xzf xz-5.8.1.tar.gz
+  fi
+  cd xz-5.8.1
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic \
+    --disable-xz --disable-xzdec --disable-lzmadec \
+    --disable-lzmainfo --disable-scripts --disable-doc
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libaom (AV1 encoder/decoder) ─────────────────────────────────────
+build_aom() {
+  echo ">>> Building libaom"
+  clone "https://aomedia.googlesource.com/aom" aom v3.12.1
+  cmake -S aom -B aom/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DCONFIG_AV1_ENCODER=1 -DCONFIG_AV1_DECODER=1 \
+    -DENABLE_DOCS=0 -DENABLE_TESTS=0 -DENABLE_EXAMPLES=0 \
+    -DENABLE_TOOLS=0 -DCONFIG_RUNTIME_CPU_DETECT=1
+  ninja -C aom/build -j"$JOBS"
+  ninja -C aom/build install
+  cd "$WORKDIR"
+}
+
+# ── SVT-AV1 ──────────────────────────────────────────────────────────
+build_svtav1() {
+  echo ">>> Building SVT-AV1"
+  clone "https://gitlab.com/AOMediaCodec/SVT-AV1.git" SVT-AV1 v3.0.2
+  cmake -S SVT-AV1 -B SVT-AV1/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DBUILD_APPS=OFF -DBUILD_TESTING=OFF -DENABLE_AVX512=OFF
+  ninja -C SVT-AV1/build -j"$JOBS"
+  ninja -C SVT-AV1/build install
+  cd "$WORKDIR"
+}
+
+# ── libwebp ──────────────────────────────────────────────────────────
+build_webp() {
+  echo ">>> Building libwebp"
+  clone "https://github.com/webmproject/libwebp.git" libwebp v1.5.0
+  cmake -S libwebp -B libwebp/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF \
+    -DWEBP_BUILD_DWEBP=OFF -DWEBP_BUILD_GIF2WEBP=OFF \
+    -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF \
+    -DWEBP_BUILD_WEBPINFO=OFF -DWEBP_BUILD_WEBPMUX=OFF \
+    -DWEBP_BUILD_EXTRAS=OFF
+  ninja -C libwebp/build -j"$JOBS"
+  ninja -C libwebp/build install
+  cd "$WORKDIR"
+}
+
+# ── libtheora ────────────────────────────────────────────────────────
+build_theora() {
+  echo ">>> Building libtheora"
+  clone "https://gitlab.xiph.org/xiph/theora.git" theora
+  cd theora
+  ./autogen.sh
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic \
+    --disable-examples --disable-oggtest --disable-vorbistest \
+    --disable-sdltest --disable-spec
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libspeex ─────────────────────────────────────────────────────────
+build_speex() {
+  echo ">>> Building libspeex"
+  clone "https://gitlab.xiph.org/xiph/speex.git" speex
+  cd speex
+  ./autogen.sh
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic \
+    --disable-binaries --disable-oggtest
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libsoxr ──────────────────────────────────────────────────────────
+build_soxr() {
+  echo ">>> Building libsoxr"
+  if [ ! -d soxr-0.1.3-Source ]; then
+    wget -q "https://downloads.sourceforge.net/project/soxr/soxr-0.1.3-Source.tar.xz"
+    tar xJf soxr-0.1.3-Source.tar.xz
+  fi
+  cmake -S soxr-0.1.3-Source -B soxr-0.1.3-Source/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DWITH_OPENMP=OFF -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF
+  ninja -C soxr-0.1.3-Source/build -j"$JOBS"
+  ninja -C soxr-0.1.3-Source/build install
+  cd "$WORKDIR"
+}
+
+# ── libvidstab ───────────────────────────────────────────────────────
+build_vidstab() {
+  echo ">>> Building libvidstab"
+  clone "https://github.com/georgmartius/vid.stab.git" vid.stab v1.1.1
+  cmake -S vid.stab -B vid.stab/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DUSE_OMP=OFF
+  ninja -C vid.stab/build -j"$JOBS"
+  ninja -C vid.stab/build install
+  if [ ! -f "${PREFIX}/lib/pkgconfig/vidstab.pc" ]; then
+    mkdir -p "${PREFIX}/lib/pkgconfig"
+    cat > "${PREFIX}/lib/pkgconfig/vidstab.pc" <<PCEOF
+prefix=${PREFIX}
+exec_prefix=\${prefix}
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: vidstab
+Description: Video stabilization library
+Version: 1.1.1
+Libs: -L\${libdir} -lvidstab
+Libs.private: -lc++ -lm
+Cflags: -I\${includedir}
+PCEOF
+  fi
+  cd "$WORKDIR"
+}
+
+# ── libzimg ──────────────────────────────────────────────────────────
+build_zimg() {
+  echo ">>> Building libzimg"
+  clone "https://github.com/sekrit-twc/zimg.git" zimg release-3.0.5
+  cd zimg
+  ./autogen.sh
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic \
+    --disable-testapp --disable-examples
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libopenjpeg ──────────────────────────────────────────────────────
+build_openjpeg() {
+  echo ">>> Building libopenjpeg"
+  clone "https://github.com/uclouvain/openjpeg.git" openjpeg v2.5.3
+  cmake -S openjpeg -B openjpeg/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DBUILD_CODEC=OFF -DBUILD_TESTING=OFF -DBUILD_DOC=OFF
+  ninja -C openjpeg/build -j"$JOBS"
+  ninja -C openjpeg/build install
+  cd "$WORKDIR"
+}
+
+# ── libxml2 ──────────────────────────────────────────────────────────
+build_xml2() {
+  echo ">>> Building libxml2"
+  clone "https://gitlab.gnome.org/GNOME/libxml2.git" libxml2 v2.14.4
+  cmake -S libxml2 -B libxml2/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DLIBXML2_WITH_PYTHON=OFF -DLIBXML2_WITH_ICONV=OFF \
+    -DLIBXML2_WITH_LZMA=ON -DLIBXML2_WITH_ZLIB=ON \
+    -DLIBXML2_WITH_HTTP=OFF -DLIBXML2_WITH_FTP=OFF \
+    -DLIBXML2_WITH_HTML=ON -DLIBXML2_WITH_TESTS=OFF \
+    -DLIBXML2_WITH_PROGRAMS=OFF -DLIBXML2_WITH_DOCS=OFF
+  ninja -C libxml2/build -j"$JOBS"
+  ninja -C libxml2/build install
+  cd "$WORKDIR"
+}
+
+# ── libsnappy ────────────────────────────────────────────────────────
+build_snappy() {
+  echo ">>> Building libsnappy"
+  clone "https://github.com/google/snappy.git" snappy 1.2.2
+  cmake -S snappy -B snappy/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DSNAPPY_BUILD_TESTS=OFF -DSNAPPY_BUILD_BENCHMARKS=OFF
+  ninja -C snappy/build -j"$JOBS"
+  ninja -C snappy/build install
+  if [ ! -f "${PREFIX}/lib/pkgconfig/snappy.pc" ]; then
+    mkdir -p "${PREFIX}/lib/pkgconfig"
+    cat > "${PREFIX}/lib/pkgconfig/snappy.pc" <<PCEOF
+prefix=${PREFIX}
+exec_prefix=\${prefix}
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: snappy
+Description: Snappy compression library
+Version: 1.2.2
+Libs: -L\${libdir} -lsnappy
+Libs.private: -lc++
+Cflags: -I\${includedir}
+PCEOF
+  fi
+  cd "$WORKDIR"
+}
+
+# ── libshine (MP3 encoder) ───────────────────────────────────────────
+build_shine() {
+  echo ">>> Building libshine"
+  clone "https://github.com/savonet/shine.git" shine
+  cd shine
+  ./bootstrap
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libtwolame (MP2 encoder) ─────────────────────────────────────────
+build_twolame() {
+  echo ">>> Building libtwolame"
+  clone "https://github.com/njh/twolame.git" twolame
+  cd twolame
+  ./autogen.sh || autoreconf -fiv
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── opencore-amr + vo-amrwbenc ───────────────────────────────────────
+build_opencore_amr() {
+  echo ">>> Building opencore-amr"
+  if [ ! -d opencore-amr-0.1.6 ]; then
+    wget -q "https://downloads.sourceforge.net/project/opencore-amr/opencore-amr/opencore-amr-0.1.6.tar.gz"
+    tar xzf opencore-amr-0.1.6.tar.gz
+  fi
+  cd opencore-amr-0.1.6
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+
+  echo ">>> Building vo-amrwbenc"
+  if [ ! -d vo-amrwbenc-0.1.3 ]; then
+    wget -q "https://downloads.sourceforge.net/project/opencore-amr/vo-amrwbenc/vo-amrwbenc-0.1.3.tar.gz"
+    tar xzf vo-amrwbenc-0.1.3.tar.gz
+  fi
+  cd vo-amrwbenc-0.1.3
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libkvazaar (HEVC encoder) ────────────────────────────────────────
+build_kvazaar() {
+  echo ">>> Building libkvazaar"
+  clone "https://github.com/ultravideo/kvazaar.git" kvazaar v2.3.1
+  cd kvazaar
+  ./autogen.sh
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic \
+    --disable-werror
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libbluray ────────────────────────────────────────────────────────
+build_bluray() {
+  echo ">>> Building libbluray"
+  clone "https://code.videolan.org/videolan/libbluray.git" libbluray 1.3.4
+  cd libbluray
+  ./bootstrap
+  env $(autotools_env) ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic \
+    --disable-bdjava --without-fontconfig \
+    --disable-examples --disable-doxygen-doc
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
+# ── libzmq ───────────────────────────────────────────────────────────
+build_zmq() {
+  echo ">>> Building libzmq"
+  clone "https://github.com/zeromq/libzmq.git" libzmq v4.3.5
+  cmake -S libzmq -B libzmq/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DBUILD_STATIC=ON -DWITH_TLS=OFF -DENABLE_DRAFTS=OFF \
+    -DWITH_PERF_TOOL=OFF -DZMQ_BUILD_TESTS=OFF -DWITH_LIBSODIUM=OFF
+  ninja -C libzmq/build -j"$JOBS"
+  ninja -C libzmq/build install
+  cd "$WORKDIR"
+}
+
+# ── libsrt ───────────────────────────────────────────────────────────
+build_srt() {
+  echo ">>> Building libsrt"
+  clone "https://github.com/Haivision/srt.git" srt v1.5.4
+  cmake -S srt -B srt/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DENABLE_APPS=OFF \
+    -DENABLE_ENCRYPTION=ON -DUSE_OPENSSL_PC=ON \
+    -DOPENSSL_ROOT_DIR="$PREFIX" -DENABLE_UNITTESTS=OFF
+  ninja -C srt/build -j"$JOBS"
+  ninja -C srt/build install
+  cd "$WORKDIR"
+}
+
+# ── libssh (sftp) ────────────────────────────────────────────────────
+build_ssh() {
+  echo ">>> Building libssh"
+  if [ ! -d libssh-0.11.2 ]; then
+    wget -q "https://www.libssh.org/files/0.11/libssh-0.11.2.tar.xz"
+    tar xJf libssh-0.11.2.tar.xz
+  fi
+  cmake -S libssh-0.11.2 -B libssh-0.11.2/build "${CMAKE_ANDROID_ARGS[@]}" \
+    -DWITH_GSSAPI=OFF -DWITH_ZLIB=ON -DWITH_GCRYPT=OFF \
+    -DWITH_MBEDTLS=OFF -DWITH_SFTP=ON -DWITH_EXAMPLES=OFF \
+    -DOPENSSL_ROOT_DIR="$PREFIX" -DUNIT_TESTING=OFF
+  ninja -C libssh-0.11.2/build -j"$JOBS"
+  ninja -C libssh-0.11.2/build install
+  cd "$WORKDIR"
+}
+
+# ── libvmaf ──────────────────────────────────────────────────────────
+build_vmaf() {
+  echo ">>> Building libvmaf"
+  # xxd no viene en el runner: shim mínimo en python para -i
+  mkdir -p "${PREFIX}/bin"
+  if ! command -v xxd >/dev/null 2>&1; then
+    cat > "${PREFIX}/bin/xxd" <<'XXDEOF'
+#!/usr/bin/env python3
+import sys
+args = [a for a in sys.argv[1:] if a != '-i']
+data = open(args[0], 'rb').read() if args else sys.stdin.buffer.read()
+name = (args[0].replace('/', '_').replace('.', '_').replace('-', '_') if args else 'data')
+print(f"unsigned char {name}[] = {{")
+for i in range(0, len(data), 12):
+    print("  " + ", ".join(f"0x{b:02x}" for b in data[i:i+12]) + ",")
+print("};")
+print(f"unsigned int {name}_len = {len(data)};")
+XXDEOF
+    chmod +x "${PREFIX}/bin/xxd"
+  fi
+  clone "https://github.com/Netflix/vmaf.git" vmaf v3.0.0
+  cat > vmaf/cross-${ARCH}.txt <<CROSSEOF
+[binaries]
+c = '${CC}'
+cpp = '${CXX}'
+ar = '${AR}'
+strip = '${STRIP}'
+pkg-config = '${PKGCONFIG_WRAPPER}'
+
+[host_machine]
+system = 'android'
+cpu_family = '${FFMPEG_ARCH}'
+cpu = '${CPU}'
+endian = 'little'
+
+[properties]
+needs_exe_wrapper = true
+pkg_config_libdir = ['${PREFIX}/lib/pkgconfig']
+
+[built-in options]
+c_args = ['-fPIC', '-DANDROID']
+cpp_args = ['-fPIC', '-DANDROID']
+CROSSEOF
+  PKG_CONFIG_LIBDIR="${PREFIX}/lib/pkgconfig" \
+  PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig" \
+  meson setup vmaf/builddir vmaf/libvmaf \
+    --cross-file "vmaf/cross-${ARCH}.txt" \
+    --prefix="$PREFIX" \
+    --default-library=static \
+    --buildtype=release \
+    -Denable_tests=false \
+    -Denable_docs=false \
+    -Denable_avx512=false
+  ninja -C vmaf/builddir -j"$JOBS"
+  ninja -C vmaf/builddir install
+  cd "$WORKDIR"
+}
+
+# ══════════════════════════════════════════════════════════════════════
 # FFmpeg
 # ══════════════════════════════════════════════════════════════════════
 build_ffmpeg() {
@@ -582,7 +1033,6 @@ build_ffmpeg() {
     --enable-gpl \
     --enable-nonfree \
     --enable-version3 \
-    --enable-small \
     --disable-doc \
     --disable-htmlpages \
     --disable-manpages \
@@ -603,6 +1053,32 @@ build_ffmpeg() {
     --enable-libfribidi \
     --enable-libharfbuzz \
     --enable-libass \
+    --enable-zlib \
+    --enable-bzlib \
+    --enable-lzma \
+    --enable-openssl \
+    --enable-libaom \
+    --enable-libsvtav1 \
+    --enable-libwebp \
+    --enable-libtheora \
+    --enable-libspeex \
+    --enable-libsoxr \
+    --enable-libvidstab \
+    --enable-libzimg \
+    --enable-libopenjpeg \
+    --enable-libxml2 \
+    --enable-libsnappy \
+    --enable-libshine \
+    --enable-libtwolame \
+    --enable-libopencore-amrnb \
+    --enable-libopencore-amrwb \
+    --enable-libvo-amrwbenc \
+    --enable-libkvazaar \
+    --enable-libbluray \
+    --enable-libzmq \
+    --enable-libsrt \
+    --enable-libssh \
+    --enable-libvmaf \
     --extra-cflags="$EXTRA_CFLAGS" \
     --extra-ldflags="$EXTRA_LDFLAGS" \
     --extra-libs="$EXTRA_LIBS"
@@ -636,6 +1112,29 @@ build_freetype
 build_fribidi
 build_harfbuzz
 build_libass
+build_openssl
+build_bzip2
+build_xz
+build_aom
+build_svtav1
+build_webp
+build_theora
+build_speex
+build_soxr
+build_vidstab
+build_zimg
+build_openjpeg
+build_xml2
+build_snappy
+build_shine
+build_twolame
+build_opencore_amr
+build_kvazaar
+build_bluray
+build_zmq
+build_srt
+build_ssh
+build_vmaf
 build_ffmpeg
 
 echo "=== Build complete for ${ARCH} ==="
