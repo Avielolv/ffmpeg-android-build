@@ -7,7 +7,7 @@ Produces standalone `ffmpeg` and `ffprobe` executables that run directly on Andr
 ## Features
 
 - Fully static binaries, single-file deployment
-- minSdkVersion 28 (Android 9.0+)
+- minSdkVersion 29 (Android 10+)
 - GPL + nonfree license configuration
 - 4 architectures: `arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`
 - Automated build & release via GitHub Actions
@@ -85,7 +85,7 @@ Requires Android NDK r27c and standard build tools (cmake, meson, nasm, ninja, e
 
 ```bash
 export ANDROID_NDK_HOME=/path/to/android-ndk-r27c
-export API=23
+export API=29
 export FFMPEG_VERSION=n7.1
 
 bash scripts/build.sh arm64-v8a
