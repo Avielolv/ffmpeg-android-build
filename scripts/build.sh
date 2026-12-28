@@ -887,7 +887,8 @@ build_kvazaar() {
     --prefix="$PREFIX" --host="$TARGET" \
     --enable-static --disable-shared --with-pic \
     --disable-werror \
-    CFLAGS="$COMMON_CFLAGS -I${PREFIX}/include -Wno-error=tautological-constant-out-of-range-compare -Wno-error"
+    CFLAGS="$COMMON_CFLAGS -I${PREFIX}/include -Wno-error=tautological-constant-out-of-range-compare -Wno-error" \
+    ac_cv_lib_rt_clock_gettime=no
   make -j"$JOBS"
   make install
   cd "$WORKDIR"
