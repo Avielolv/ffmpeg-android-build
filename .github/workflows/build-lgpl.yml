@@ -1,0 +1,97 @@
+name: Build FFmpeg LGPL for Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture'
+        required: true
+        default: 'arm64-v8a'
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+      ffmpeg_version:
+        description: 'FFmpeg version tag (e.g. n9.1)'
+        required: true
+        default: 'n9.1'
+        type: string
+      create_release:
+        description: 'Create a GitHub Release with the binaries'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_API: "29"
+      NDK_VERSION: "27.2.12479018"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config yasm nasm meson ninja-build cmake curl unzip zip file
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: Build FFmpeg (LGPL)
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          chmod +x scripts/build-lgpl.sh
+          ./scripts/build-lgpl.sh "${{ inputs.arch }}" "${{ inputs.ffmpeg_version }}"
+
+      - name: Verify no GPL / nonfree flags
+        run: |
+          if grep -E "enable-gpl|enable-nonfree" output/${{ inputs.arch }}/build-config.txt; then
+            echo "ERROR: GPL/nonfree flag found in LGPL build"; exit 1
+          fi
+          echo "OK: no GPL/nonfree flags"
+          cat output/${{ inputs.arch }}/build-config.txt
+
+      - name: Package
+        run: |
+          cd output/${{ inputs.arch }}
+          zip -r ../../ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip .
+          cd ../..
+          sha256sum ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip > ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip.sha256
+          cat ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}
+          path: |
+            ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip
+            ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip.sha256
+
+      - name: Create release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}
+          name: FFmpeg LGPL ${{ inputs.ffmpeg_version }} (${{ inputs.arch }})
+          body: |
+            FFmpeg ${{ inputs.ffmpeg_version }} for Android ${{ inputs.arch }} (API 29, NDK r27c).
+
+            LGPL build: no GPL components, no nonfree components.
+            Includes shared libraries, headers, build-config.txt and LGPL notices.
+            Corresponding source: https://ffmpeg.org/releases/ (tag ${{ inputs.ffmpeg_version }}),
+            plus the build scripts in this repository.
+          files: |
+            ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip
+            ffmpeg-lgpl-${{ inputs.ffmpeg_version }}-${{ inputs.arch }}.zip.sha256
