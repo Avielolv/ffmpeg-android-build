@@ -899,6 +899,22 @@ build_kvazaar() {
 # ── libbluray ────────────────────────────────────────────────────────
 build_bluray() {
   echo ">>> Building libbluray"
+  # libxml-2.0.pc requiere zlib.pc y el NDK no lo trae: generarlo en el prefijo
+  if [ ! -f "${PREFIX}/lib/pkgconfig/zlib.pc" ]; then
+    mkdir -p "${PREFIX}/lib/pkgconfig"
+    cat > "${PREFIX}/lib/pkgconfig/zlib.pc" <<EOF
+prefix=${PREFIX}
+exec_prefix=\${prefix}
+libdir=\${exec_prefix}/lib
+includedir=\${prefix}/include
+
+Name: zlib
+Description: zlib compression library
+Version: 1.3.1
+Libs: -L\${libdir} -lz
+Cflags: -I\${includedir}
+EOF
+  fi
   clone "https://code.videolan.org/videolan/libbluray.git" libbluray 1.3.4
   cd libbluray
   ./bootstrap
