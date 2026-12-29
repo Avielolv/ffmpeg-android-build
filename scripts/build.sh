@@ -1211,8 +1211,10 @@ FFmpeg is licensed under the GNU Lesser General Public License v2.1 or later.
 Source: https://github.com/FFmpeg/FFmpeg (tag in FFMPEG_VERSION)
 Build scripts: https://github.com/Avielolv/ffmpeg-android-build
 EOF
-    if grep -qE 'CONFIG_(LIBX264|LIBX265|LIBFDK_AAC|OPENSSL|LIBVIDSTAB)=yes' ffbuild/config.mak; then
-      echo "ERROR: variante lgpl con librería excluida activada"; exit 1
+    # Ojo: config.mak marca lo desactivado como "!CONFIG_X=yes", así que
+    # la guarda debe anclarse al inicio de línea o siempre dispara (#3).
+    if grep -E '^CONFIG_(LIBX264|LIBX265|LIBFDK_AAC|OPENSSL|LIBVIDSTAB|LIBSRT|LIBSSH)=yes' ffbuild/config.mak; then
+      echo "ERROR: variante lgpl con una librería excluida activada (arriba)"; exit 1
     fi
     ls -lh "$OUTPUT/lib"
   fi
