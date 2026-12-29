@@ -977,7 +977,8 @@ build_ssh() {
   cmake -S libssh-0.11.2 -B libssh-0.11.2/build "${CMAKE_ANDROID_ARGS[@]}" \
     -DWITH_GSSAPI=OFF -DWITH_ZLIB=ON -DWITH_GCRYPT=OFF \
     -DWITH_MBEDTLS=OFF -DWITH_SFTP=ON -DWITH_EXAMPLES=OFF \
-    -DOPENSSL_ROOT_DIR="$PREFIX" -DUNIT_TESTING=OFF
+    -DOPENSSL_ROOT_DIR="$PREFIX" -DUNIT_TESTING=OFF \
+    -DCMAKE_C_FLAGS="$COMMON_CFLAGS -I${PREFIX}/include -DGLOB_TILDE=0"
   ninja -C libssh-0.11.2/build -j"$JOBS"
   ninja -C libssh-0.11.2/build install
   cd "$WORKDIR"
