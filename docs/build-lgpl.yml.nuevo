@@ -1,0 +1,93 @@
+name: Build FFmpeg LGPL for Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'Target architecture'
+        required: true
+        default: 'arm64-v8a'
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+          - x86
+      ffmpeg_version:
+        description: 'FFmpeg version tag (e.g. n9.1)'
+        required: true
+        default: 'n9.1'
+      create_release:
+        description: 'Create GitHub Release'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      API: 29
+      NDK_VERSION: r27c
+      FFMPEG_VERSION: ${{ github.event.inputs.ffmpeg_version }}
+      VARIANT: lgpl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake build-essential cmake git libtool meson nasm ninja-build pkg-config python3 python3-pip texinfo wget yasm zlib1g-dev
+      - name: Setup Android NDK
+        run: |
+          wget -q "https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip"
+          unzip -q "android-ndk-${NDK_VERSION}-linux.zip"
+          echo "ANDROID_NDK_HOME=$PWD/android-ndk-${NDK_VERSION}" >> $GITHUB_ENV
+      - name: Build FFmpeg LGPL
+        run: |
+          chmod +x scripts/build.sh
+          bash scripts/build.sh ${{ github.event.inputs.arch }}
+      - name: Upload FFmpeg configure logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-lgpl-config-logs-${{ github.event.inputs.arch }}
+          path: |
+            **/ffbuild/config.log
+            **/config.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Package LGPL libraries
+        run: |
+          tar czf ffmpeg-lgpl-android-${{ github.event.inputs.arch }}.tar.gz -C output/${{ github.event.inputs.arch }} ffmpeg ffprobe lib include LICENSE-LGPL.txt
+          sha256sum ffmpeg-lgpl-android-${{ github.event.inputs.arch }}.tar.gz > ffmpeg-lgpl-android-${{ github.event.inputs.arch }}.tar.gz.sha256
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-lgpl-android-${{ github.event.inputs.arch }}
+          path: |
+            ffmpeg-lgpl-android-${{ github.event.inputs.arch }}.tar.gz
+            ffmpeg-lgpl-android-${{ github.event.inputs.arch }}.tar.gz.sha256
+  release:
+    needs: build
+    if: github.event.inputs.create_release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.ffmpeg_version }}-android-lgpl-${{ github.run_number }}
+          name: "FFmpeg ${{ github.event.inputs.ffmpeg_version }} Android LGPL Build #${{ github.run_number }}"
+          body: |
+            FFmpeg LGPL shared libraries for Android (API 29+), distributable.
+            Built without GPL/nonfree components: no x264, x265, fdk-aac, vidstab, openssl, srt or ssh.
+            Includes lib/*.so, headers and LICENSE-LGPL.txt for linking in apps.
+          files: artifacts/*
