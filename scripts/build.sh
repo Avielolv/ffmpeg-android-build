@@ -893,6 +893,8 @@ build_kvazaar() {
   find . -name Makefile -exec sed -i 's/-lrt//g' {} +
   make -j"$JOBS"
   make install
+  # kvazaar.pc también trae -lrt y rompe el pkg-config --static de FFmpeg
+  sed -i 's/-lrt//g' "${PREFIX}/lib/pkgconfig/kvazaar.pc" || true
   cd "$WORKDIR"
 }
 
