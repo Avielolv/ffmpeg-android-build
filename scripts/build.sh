@@ -890,7 +890,7 @@ build_kvazaar() {
     CFLAGS="$COMMON_CFLAGS -I${PREFIX}/include -Wno-error=tautological-constant-out-of-range-compare -Wno-error" \
     ac_cv_lib_rt_clock_gettime=no
   # Android/bionic no tiene -lrt por separado; quitarlo del Makefile
-  sed -i 's/-lrt//g' Makefile
+  find . -name Makefile -exec sed -i 's/-lrt//g' {} +
   make -j"$JOBS"
   make install
   cd "$WORKDIR"
