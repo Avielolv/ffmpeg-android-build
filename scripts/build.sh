@@ -7,6 +7,11 @@ API="${API:-29}"
 # NDK r27c + API < 29 genera TLS underaligned en ARM64 (Bionic aborta); mínimo 29
 if [ "$API" -lt 29 ]; then API=29; fi
 FFMPEG_VERSION="${FFMPEG_VERSION:-n9.1}"
+# VARIANT=full (default): GPL+nonfree, uso personal, NO redistribuible.
+# VARIANT=lgpl: LGPL distribuible para enlazar en la app (sin x264/x265/
+# fdk-aac/vidstab/openssl/srt/ssh, librerías compartidas .so).
+VARIANT="${VARIANT:-full}"
+case "$VARIANT" in full|lgpl) ;; *) echo "Unknown VARIANT: $VARIANT"; exit 1;; esac
 NDK="${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME}"
 JOBS="$(nproc)"
 
@@ -1092,6 +1097,17 @@ build_ffmpeg() {
   # x265 needs -lc++ on Android
   EXTRA_LIBS="-lc++ -lm -ldl"
 
+  if [ "$VARIANT" = "lgpl" ]; then
+    LINK_FLAGS=(--disable-static --enable-shared)
+    LICENSE_FLAGS=()
+    EXTRA_LIB_FLAGS=()
+    EXTRA_LDFLAGS="-L${PREFIX}/lib"
+  else
+    LINK_FLAGS=(--enable-static --disable-shared)
+    LICENSE_FLAGS=(--enable-gpl --enable-nonfree --enable-version3)
+    EXTRA_LIB_FLAGS=(--enable-libx264 --enable-libx265 --enable-libfdk-aac --enable-openssl --enable-libvidstab --enable-libsrt --enable-libssh)
+  fi
+
   PKG_CONFIG="${PKGCONFIG_WRAPPER}" \
   PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig" \
   ./configure \
@@ -1110,11 +1126,8 @@ build_ffmpeg() {
     --cross-prefix="${TOOLCHAIN}/bin/llvm-" \
     --enable-cross-compile \
     --enable-pic \
-    --enable-static \
-    --disable-shared \
-    --enable-gpl \
-    --enable-nonfree \
-    --enable-version3 \
+    "${LINK_FLAGS[@]}" \
+    "${LICENSE_FLAGS[@]}" \
     --disable-doc \
     --disable-htmlpages \
     --disable-manpages \
@@ -1123,13 +1136,11 @@ build_ffmpeg() {
     --disable-debug \
     --disable-symver \
     --pkg-config-flags="--static" \
-    --enable-libx264 \
-    --enable-libx265 \
+    "${EXTRA_LIB_FLAGS[@]}" \
     --enable-libmp3lame \
     --enable-libopus \
     --enable-libvorbis \
     --enable-libvpx \
-    --enable-libfdk-aac \
     --enable-libdav1d \
     --enable-libfreetype \
     --enable-libfribidi \
@@ -1138,14 +1149,12 @@ build_ffmpeg() {
     --enable-zlib \
     --enable-bzlib \
     --enable-lzma \
-    --enable-openssl \
     --enable-libaom \
     --enable-libsvtav1 \
     --enable-libwebp \
     --enable-libtheora \
     --enable-libspeex \
     --enable-libsoxr \
-    --enable-libvidstab \
     --enable-libzimg \
     --enable-libopenjpeg \
     --enable-libxml2 \
@@ -1158,8 +1167,6 @@ build_ffmpeg() {
     --enable-libkvazaar \
     --enable-libbluray \
     --enable-libzmq \
-    --enable-libsrt \
-    --enable-libssh \
     --enable-libvmaf \
     --extra-cflags="$EXTRA_CFLAGS" \
     --extra-ldflags="$EXTRA_LDFLAGS" \
@@ -1173,6 +1180,28 @@ build_ffmpeg() {
   cp "${PREFIX}/bin/ffprobe" "$OUTPUT/ffprobe"
   "$STRIP" "$OUTPUT/ffmpeg" "$OUTPUT/ffprobe"
 
+  if [ "$VARIANT" = "lgpl" ]; then
+    mkdir -p "$OUTPUT/lib" "$OUTPUT/include"
+    for so in "${PREFIX}"/lib/libav*.so "${PREFIX}"/lib/libsw*.so "${PREFIX}"/lib/libpostproc.so; do
+      [ -e "$so" ] || continue
+      cp -L "$so" "$OUTPUT/lib/$(basename "$so")"
+    done
+    "$STRIP" "$OUTPUT"/lib/*.so
+    cp -r "${PREFIX}/include"/libav* "${PREFIX}/include"/libsw* "$OUTPUT/include/" 2>/dev/null || true
+    cat > "$OUTPUT/LICENSE-LGPL.txt" <<'EOF'
+FFmpeg LGPL build for Android (distributable).
+Built WITHOUT --enable-gpl, --enable-nonfree and --enable-version3.
+Excluded: x264, x265, fdk-aac, vidstab, openssl, srt, ssh.
+FFmpeg is licensed under the GNU Lesser General Public License v2.1 or later.
+Source: https://github.com/FFmpeg/FFmpeg (tag in FFMPEG_VERSION)
+Build scripts: https://github.com/Avielolv/ffmpeg-android-build
+EOF
+    if grep -qE 'CONFIG_(LIBX264|LIBX265|LIBFDK_AAC|OPENSSL|LIBVIDSTAB)=yes' ffbuild/config.mak; then
+      echo "ERROR: variante lgpl con librería excluida activada"; exit 1
+    fi
+    ls -lh "$OUTPUT/lib"
+  fi
+
   echo ">>> Done! Binaries at: $OUTPUT"
   ls -lh "$OUTPUT"
   cd "$WORKDIR"
@@ -1181,20 +1210,19 @@ build_ffmpeg() {
 # ══════════════════════════════════════════════════════════════════════
 # Main
 # ══════════════════════════════════════════════════════════════════════
-build_x264
-build_x265
+if [ "$VARIANT" != "lgpl" ]; then build_x264; build_x265; fi
 build_lame
 build_opus
 build_ogg
 build_vorbis
 build_vpx
-build_fdk_aac
+[ "$VARIANT" != "lgpl" ] && build_fdk_aac
 build_dav1d
 build_freetype
 build_fribidi
 build_harfbuzz
 build_libass
-build_openssl
+[ "$VARIANT" != "lgpl" ] && build_openssl
 build_bzip2
 build_xz
 build_aom
@@ -1203,7 +1231,7 @@ build_webp
 build_theora
 build_speex
 build_soxr
-build_vidstab
+[ "$VARIANT" != "lgpl" ] && build_vidstab
 build_zimg
 build_openjpeg
 build_xml2
@@ -1215,8 +1243,8 @@ build_kvazaar
 build_udfread
 build_bluray
 build_zmq
-build_srt
-build_ssh
+[ "$VARIANT" != "lgpl" ] && build_srt
+[ "$VARIANT" != "lgpl" ] && build_ssh
 build_vmaf
 build_ffmpeg
 
