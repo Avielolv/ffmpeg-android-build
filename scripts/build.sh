@@ -896,6 +896,20 @@ build_kvazaar() {
   cd "$WORKDIR"
 }
 
+# ── libudfread (dependencia de libbluray 1.3.4) ──────────────────────
+build_udfread() {
+  echo ">>> Building libudfread"
+  clone "https://code.videolan.org/videolan/libudfread.git" libudfread 1.1.2
+  cd libudfread
+  ./bootstrap
+  run_autotools_configure ./configure \
+    --prefix="$PREFIX" --host="$TARGET" \
+    --enable-static --disable-shared --with-pic
+  make -j"$JOBS"
+  make install
+  cd "$WORKDIR"
+}
+
 # ── libbluray ────────────────────────────────────────────────────────
 build_bluray() {
   echo ">>> Building libbluray"
@@ -1170,6 +1184,7 @@ build_shine
 build_twolame
 build_opencore_amr
 build_kvazaar
+build_udfread
 build_bluray
 build_zmq
 build_srt
