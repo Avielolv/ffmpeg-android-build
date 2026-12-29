@@ -1099,7 +1099,9 @@ build_ffmpeg() {
 
   if [ "$VARIANT" = "lgpl" ]; then
     LINK_FLAGS=(--disable-static --enable-shared)
-    LICENSE_FLAGS=()
+    # LGPLv3: version3 sin gpl/nonfree sigue siendo LGPL distribuible;
+    # libopencore_amrnb lo exige (la #2 tronó sin él)
+    LICENSE_FLAGS=(--enable-version3)
     EXTRA_LIB_FLAGS=()
     EXTRA_LDFLAGS="-L${PREFIX}/lib"
   else
@@ -1203,7 +1205,7 @@ build_ffmpeg() {
     cp -r "${PREFIX}/include"/libav* "${PREFIX}/include"/libsw* "$OUTPUT/include/" 2>/dev/null || true
     cat > "$OUTPUT/LICENSE-LGPL.txt" <<'EOF'
 FFmpeg LGPL build for Android (distributable).
-Built WITHOUT --enable-gpl, --enable-nonfree and --enable-version3.
+Built WITHOUT --enable-gpl and --enable-nonfree (LGPLv3).
 Excluded: x264, x265, fdk-aac, vidstab, openssl, srt, ssh.
 FFmpeg is licensed under the GNU Lesser General Public License v2.1 or later.
 Source: https://github.com/FFmpeg/FFmpeg (tag in FFMPEG_VERSION)
