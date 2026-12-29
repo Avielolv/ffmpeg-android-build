@@ -941,8 +941,9 @@ EOF
     --disable-examples --disable-doxygen-doc
   make -j"$JOBS"
   make install
-  # dec_init choca con el de fftools/ffmpeg_dec.o al enlazar ffmpeg
-  "${TOOLCHAIN}/bin/llvm-objcopy" --localize-symbol=dec_init \
+  # dec_init choca con el de fftools/ffmpeg_dec.o; renombrarlo (no
+  # localizarlo: otros .o de libbluray lo llaman y quedaría sin resolver)
+  "${TOOLCHAIN}/bin/llvm-objcopy" --redefine-sym dec_init=bluray_dec_init \
     "${PREFIX}/lib/libbluray.a"
   cd "$WORKDIR"
 }
@@ -956,9 +957,10 @@ build_zmq() {
     -DWITH_PERF_TOOL=OFF -DZMQ_BUILD_TESTS=OFF -DWITH_LIBSODIUM=OFF
   ninja -C libzmq/build -j"$JOBS"
   ninja -C libzmq/build install
-  # sha1_init choca con el de libssh al enlazar ffmpeg: hacerlo local
-  "${TOOLCHAIN}/bin/llvm-objcopy" --localize-symbol=sha1_init \
-    --localize-symbol=sha1_update --localize-symbol=sha1_final \
+  # sha1_init choca con el de libssh al enlazar ffmpeg: renombrarlo
+  "${TOOLCHAIN}/bin/llvm-objcopy" --redefine-sym sha1_init=zmq_sha1_init \
+    --redefine-sym sha1_update=zmq_sha1_update \
+    --redefine-sym sha1_final=zmq_sha1_final \
     "${PREFIX}/lib/libzmq.a"
   cd "$WORKDIR"
 }
