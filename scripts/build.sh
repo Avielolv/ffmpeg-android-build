@@ -985,8 +985,19 @@ build_ssh() {
   ninja -C libssh-0.11.2/build install
   # libssh.pc no declara sus dependencias estáticas (OpenSSL/zlib):
   # sin esto el configure de FFmpeg falla al enlazar la prueba
-  if ! grep -q "Libs.private" "${PREFIX}/lib/pkgconfig/libssh.pc"; then
-    echo "Libs.private: -lcrypto -lz" >> "${PREFIX}/lib/pkgconfig/libssh.pc"
+  # (corrida #24: pkg-config encontró libssh, pero la prueba enlazó solo
+  # con -lssh y tronó con símbolos BN_*/EVP_*/deflate sin resolver).
+  # Reemplazar cualquier Libs.private existente, no solo agregar si falta:
+  # un Libs.private vacío ya presente hacía que el grep anterior no agregara nada.
+  sed -i '/^Libs\.private:/d' "${PREFIX}/lib/pkgconfig/libssh.pc"
+  echo "Libs.private: -lcrypto -lz" >> "${PREFIX}/lib/pkgconfig/libssh.pc"
+  echo "--- libssh.pc ---"
+  cat "${PREFIX}/lib/pkgconfig/libssh.pc"
+  echo "--- pkg-config --static --libs libssh ---"
+  "${PKGCONFIG_WRAPPER}" --static --libs libssh
+  if ! "${PKGCONFIG_WRAPPER}" --static --libs libssh | grep -q -- "-lcrypto"; then
+    echo "ERROR: libssh.pc sigue sin declarar -lcrypto en Libs.private" >&2
+    exit 1
   fi
   cd "$WORKDIR"
 }
