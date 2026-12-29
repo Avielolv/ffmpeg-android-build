@@ -983,6 +983,11 @@ build_ssh() {
     -DCMAKE_C_FLAGS="$COMMON_CFLAGS -I${PREFIX}/include -DGLOB_TILDE=0 -DS_IWRITE=S_IWUSR"
   ninja -C libssh-0.11.2/build -j"$JOBS"
   ninja -C libssh-0.11.2/build install
+  # libssh.pc no declara sus dependencias estáticas (OpenSSL/zlib):
+  # sin esto el configure de FFmpeg falla al enlazar la prueba
+  if ! grep -q "Libs.private" "${PREFIX}/lib/pkgconfig/libssh.pc"; then
+    echo "Libs.private: -lcrypto -lz" >> "${PREFIX}/lib/pkgconfig/libssh.pc"
+  fi
   cd "$WORKDIR"
 }
 
