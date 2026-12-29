@@ -1180,6 +1180,19 @@ build_ffmpeg() {
   cp "${PREFIX}/bin/ffprobe" "$OUTPUT/ffprobe"
   "$STRIP" "$OUTPUT/ffmpeg" "$OUTPUT/ffprobe"
 
+  # build-config.txt: resumen verificable de la variante. En lgpl los
+  # LICENSE_FLAGS van vacíos, así que no contiene flags gpl/nonfree;
+  # el workflow LGPL lo revisa con grep antes de empaquetar.
+  {
+    echo "variant=${VARIANT}"
+    echo "ffmpeg_version=${FFMPEG_VERSION}"
+    echo "arch=${ARCH}"
+    echo "api=${API}"
+    echo "link_flags=${LINK_FLAGS[*]}"
+    echo "license_flags=${LICENSE_FLAGS[*]:-none}"
+    echo "extra_lib_flags=${EXTRA_LIB_FLAGS[*]:-none}"
+  } > "$OUTPUT/build-config.txt"
+
   if [ "$VARIANT" = "lgpl" ]; then
     mkdir -p "$OUTPUT/lib" "$OUTPUT/include"
     for so in "${PREFIX}"/lib/libav*.so "${PREFIX}"/lib/libsw*.so "${PREFIX}"/lib/libpostproc.so; do
