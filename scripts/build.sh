@@ -76,15 +76,25 @@ echo "=== NDK: ${NDK} ==="
 echo "=== CC: ${CC} ==="
 
 # ── Helper: git clone with retry ─────────────────────────────────────
+# La LGPL #5 tronó con HTTP 502 al clonar libtheora (gitlab.xiph.org):
+# un fallo transitorio de red no debe tumbar toda la compilación.
+# Reintenta hasta 5 veces borrando el clon parcial entre intentos.
 clone() {
   local repo="$1" dir="$2" branch="${3:-}"
-  if [ ! -d "$dir" ]; then
+  if [ -d "$dir" ]; then return 0; fi
+  local attempt
+  for attempt in 1 2 3 4 5; do
     if [ -n "$branch" ]; then
-      git clone --depth 1 --branch "$branch" "$repo" "$dir"
+      git clone --depth 1 --branch "$branch" "$repo" "$dir" && return 0
     else
-      git clone --depth 1 "$repo" "$dir"
+      git clone --depth 1 "$repo" "$dir" && return 0
     fi
-  fi
+    echo "WARN: clone de $repo falló (intento $attempt/5); reintentando..." >&2
+    rm -rf "$dir"
+    sleep $((attempt * 10))
+  done
+  echo "ERROR: no se pudo clonar $repo tras 5 intentos" >&2
+  return 1
 }
 
 cd "$WORKDIR"
