@@ -1107,7 +1107,7 @@ build_ffmpeg() {
   else
     LINK_FLAGS=(--enable-static --disable-shared)
     LICENSE_FLAGS=(--enable-gpl --enable-nonfree --enable-version3)
-    EXTRA_LIB_FLAGS=(--enable-libx264 --enable-libx265 --enable-libfdk-aac --enable-openssl --enable-libvidstab --enable-libsrt --enable-libssh)
+    EXTRA_LIB_FLAGS=(--enable-libx264 --enable-libx265 --enable-libfdk-aac --enable-openssl --enable-libvidstab --enable-libsrt --enable-libssh --enable-libzmq)
   fi
 
   PKG_CONFIG="${PKGCONFIG_WRAPPER}" \
@@ -1168,7 +1168,6 @@ build_ffmpeg() {
     --enable-libvo-amrwbenc \
     --enable-libkvazaar \
     --enable-libbluray \
-    --enable-libzmq \
     --enable-libvmaf \
     --extra-cflags="$EXTRA_CFLAGS" \
     --extra-ldflags="$EXTRA_LDFLAGS" \
@@ -1206,7 +1205,7 @@ build_ffmpeg() {
     cat > "$OUTPUT/LICENSE-LGPL.txt" <<'EOF'
 FFmpeg LGPL build for Android (distributable).
 Built WITHOUT --enable-gpl and --enable-nonfree (LGPLv3).
-Excluded: x264, x265, fdk-aac, vidstab, openssl, srt, ssh.
+Excluded: x264, x265, fdk-aac, vidstab, openssl, srt, ssh, zmq (zmq hacia que libavformat dependiera de libzmq.so ausente en el paquete).
 FFmpeg is licensed under the GNU Lesser General Public License v2.1 or later.
 Source: https://github.com/FFmpeg/FFmpeg (tag in FFMPEG_VERSION)
 Build scripts: https://github.com/Avielolv/ffmpeg-android-build
@@ -1259,7 +1258,7 @@ build_opencore_amr
 build_kvazaar
 build_udfread
 build_bluray
-build_zmq
+[ "$VARIANT" != "lgpl" ] && build_zmq
 [ "$VARIANT" != "lgpl" ] && build_srt
 [ "$VARIANT" != "lgpl" ] && build_ssh
 build_vmaf
